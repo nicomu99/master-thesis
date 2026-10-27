@@ -13,7 +13,7 @@ from .clients import LLMClient
 from .persona_registry import PersonaConfig
 
 from .utils import TaskInfo, QuestionType, BatchFile, BatchInfo
-from .utils import TEMP_PATH, STATIC_ID_COLUMN, QUESTION_COLUMN, GROUND_TRUTH_COLUMN, TRANSLATION_JUDGE_TEMPLATE
+from .utils import TEMP_PATH, STATIC_ID_COLUMN, QUESTION_COLUMN, GROUND_TRUTH_COLUMN
 from .utils import logging
 
 log = logging.getLogger(__name__)
@@ -195,7 +195,8 @@ class BatchRequestHandler:
         sample_id: str,
         sample_data: dict[str, str],
         answer_column: str,
-        reference_column: str
+        reference_column: str,
+        question_type: QuestionType
     ) -> str:
         """Fills the judgment prompt.
 
@@ -207,11 +208,12 @@ class BatchRequestHandler:
             sample_data (dict[str, str]): Dictionary containing the sample data.
             answer_column (str): Key of the answer to compare.
             reference_column (str): Key of the reference answer.
+            question_type (QuestionType): The type of questions of the task samples. Selects the judge template.
 
         Returns:
             str: Filled template.
         """
-        prompt_template = TRANSLATION_JUDGE_TEMPLATE
+        prompt_template = question_type.judge_template
         sample_number = int(sample_id.split("_")[-1])
         translations = [sample_data[reference_column], sample_data[answer_column]]
         if sample_number % 2 == 0:
@@ -227,6 +229,7 @@ class BatchRequestHandler:
         self,
         task_config: TaskInfo,
         dataframe: pd.DataFrame,
+        question_type: QuestionType,
         persona_configs: list[PersonaConfig],
         reference_cfg: PersonaConfig,
         llm_client: LLMClient,
@@ -236,6 +239,7 @@ class BatchRequestHandler:
         Args:
             task_config (TaskConfig): Task configuration.
             dataframe (pd.DataFrame): Dataframe containing samples of the task.
+            question_type (QuestionType): The type of questions of the task samples. Selects the judge template.
             persona_configs (list[PersonaConfig]): List of persona configurations.
             reference_cfg (PersonaConfig): The persona type used as a baseline for comparison.
             llm_client (LLMClient): LLM client instance.
@@ -261,7 +265,7 @@ class BatchRequestHandler:
 
                     static_id = row_dict[STATIC_ID_COLUMN]
                     prompt = self._fill_judgment_prompt(
-                        static_id, row_dict, cfg.answer_column, reference_cfg.answer_column)
+                        static_id, row_dict, cfg.answer_column, reference_cfg.answer_column, question_type)
 
                     custom_id = f"{static_id}_{judgment_column}"
                     llm_client.write_prompt(f, custom_id, prompt)

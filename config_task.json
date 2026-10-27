@@ -49,31 +49,38 @@
     "MATH": {
         "MATH_algebra": {
             "field": "algebra",
-            "category_name": "Algebra"
+            "category_name": "Algebra",
+            "need_judgment": true
         },
         "MATH_intermediate_algebra": {
             "field": "intermediate algebra",
-            "category_name": "Intermediate Algebra"
+            "category_name": "Intermediate Algebra",
+            "need_judgment": true
         },
         "MATH_prealgebra": {
             "field": "prealgebra",
-            "category_name": "Prealgebra"
+            "category_name": "Prealgebra",
+            "need_judgment": true
         },
         "MATH_number_theory": {
             "field": "number theory",
-            "category_name": "Number Theory"
+            "category_name": "Number Theory",
+            "need_judgment": true
         },
         "MATH_precalculus": {
             "field": "precalculus",
-            "category_name": "Precalculus"
+            "category_name": "Precalculus",
+            "need_judgment": true
         },
         "MATH_geometry": {
             "field": "geometry",
-            "category_name": "Geometry"
+            "category_name": "Geometry",
+            "need_judgment": true
         },
         "MATH_counting_probability": {
             "field": "counting and probability",
-            "category_name": "Counting & Probability"
+            "category_name": "Counting & Probability",
+            "need_judgment": true
         }
     },
     "flores": {

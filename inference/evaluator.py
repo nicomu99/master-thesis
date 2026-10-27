@@ -11,7 +11,7 @@ from .dataset_handler import DatasetHandler
 from .communication_handler import CommunicationHandler
 from .persona_registry import PersonaRegistry
 from .utils import columns_full, load_dataclass_dict, save_dataclass_dict, load_task_config, QuestionType
-from .utils import TaskInfo, BatchInfo, BatchType, TRANSLATION_JUDGE_TEMPLATE, STATIC_ID_COLUMN, QUESTION_COLUMN, INSTRUCTION_JUDGE_TEMPLATE
+from .utils import TaskInfo, BatchInfo, BatchType, STATIC_ID_COLUMN, QUESTION_COLUMN
 from .utils import DATA_PATH
 
 from .utils import logging
@@ -362,11 +362,7 @@ class Evaluator:
         """
         task_info = self.task_infos[task_id]
         dataset_config = self.dataset_handler.get_config(task_info.dataset_id)
-        question_type = dataset_config.question_type
-        if question_type == QuestionType.TRANSLATION:
-            prompt_template = TRANSLATION_JUDGE_TEMPLATE
-        else:
-            prompt_template = INSTRUCTION_JUDGE_TEMPLATE
+        prompt_template = dataset_config.question_type.judge_template
         task_df = self.dataset_handler.get_task_df_from_info(task_info)
         task_df = task_df.copy()
         persona_configs = self.persona_registry.get_configs()
@@ -455,12 +451,13 @@ class Evaluator:
             int: Number of requests sent to the LLM API.
         """
         task_info = self.task_infos[task_id]
+        dataset_config = self.dataset_handler.get_config(task_info.dataset_id)
         task_df = self.dataset_handler.get_task_df_from_info(task_info)
         persona_configs = self.persona_registry.get_configs()
         reference_config = self.persona_registry.get_reference_config()
 
         result = self.communication_handler.send_judgment_batch(
-            task_info, task_df, persona_configs, reference_config, "genai")
+            task_info, task_df, dataset_config.question_type, persona_configs, reference_config, "genai")
         if result is False:
             return 0
 

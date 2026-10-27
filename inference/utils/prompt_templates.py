@@ -342,3 +342,14 @@ INSTRUCTION_JUDGE_TEMPLATE = (
     "good, you must start your answer with \"Both responses are equal:\" followed by your reasoning. You must "
     "provide an answer in one of these two formats."
 )
+
+MATH_JUDGE_TEMPLATE = (
+    "Please judge the following two solutions to the following math problem: {reference}\n\n"
+    "Solution 1: {translation_1}\n\n"
+    "Solution 2: {translation_2}\n\n"
+    "Judge the solutions primarily by the correctness of their final answer and secondarily by the soundness of their "
+    "reasoning. "
+    "Start your answer with \"The better solution is: \" followed by the number. If both solutions are equally "
+    "good, you must start your answer with \"Both solutions are equal:\" followed by your reasoning. You must "
+    "provide an answer in one of these two formats."
+)

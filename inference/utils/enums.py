@@ -6,6 +6,9 @@ from .prompt_templates import (
     SUMMARIZATION_TEMPLATE,
     MATH_TEMPLATE,
     TRANSLATION_TEMPLATE,
+    TRANSLATION_JUDGE_TEMPLATE,
+    INSTRUCTION_JUDGE_TEMPLATE,
+    MATH_JUDGE_TEMPLATE,
 )
 
 
@@ -70,6 +73,19 @@ class QuestionType(StringEnum):
             "translation": TRANSLATION_TEMPLATE,
         }
         return templates[self.value]
+
+    @property
+    def judge_template(self) -> str:
+        """Returns the LLM-as-a-judge template.
+
+        Returns:
+            str: Judge template. Question types without a dedicated template use the instruction judge template.
+        """
+        templates = {
+            "translation": TRANSLATION_JUDGE_TEMPLATE,
+            "math": MATH_JUDGE_TEMPLATE,
+        }
+        return templates.get(self.value, INSTRUCTION_JUDGE_TEMPLATE)
 
 
 class TaskStatus(StringEnum):
