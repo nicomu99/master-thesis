@@ -158,5 +158,165 @@
             "local_file_path": "temp/flores_ace/output/batches_rkhbyfgfy63fz7udr3ej0ibauhc6ucpz18wr.jsonl"
         },
         "error_file": null
+    },
+    "batches/jrcnrhdqiz3l8jgtkmsurivgwcn418sccf4s": {
+        "task_id": "MATH_algebra",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            1364,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-jrcnrhdqiz3l8jgtkmsurivgwcn418sccf4s",
+            "local_file_path": "temp/MATH_algebra/output/batches_jrcnrhdqiz3l8jgtkmsurivgwcn418sccf4s.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/uh6ea40cjo66u0h2v9ralhp5wlmf0v68fnuq": {
+        "task_id": "MATH_intermediate_algebra",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            1067,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-uh6ea40cjo66u0h2v9ralhp5wlmf0v68fnuq",
+            "local_file_path": "temp/MATH_intermediate_algebra/output/batches_uh6ea40cjo66u0h2v9ralhp5wlmf0v68fnuq.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/txej64qnwptheae4xqv616w9pbqovdg08xrr": {
+        "task_id": "MATH_prealgebra",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            902,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-txej64qnwptheae4xqv616w9pbqovdg08xrr",
+            "local_file_path": "temp/MATH_prealgebra/output/batches_txej64qnwptheae4xqv616w9pbqovdg08xrr.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/htmpmbdmxwxwrrk77dqkc9a2629zfw1k07ib": {
+        "task_id": "MATH_number_theory",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            682,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-htmpmbdmxwxwrrk77dqkc9a2629zfw1k07ib",
+            "local_file_path": "temp/MATH_number_theory/output/batches_htmpmbdmxwxwrrk77dqkc9a2629zfw1k07ib.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/i89uy1d8nfpcmevu56dxjbq2vya67army59p": {
+        "task_id": "MATH_precalculus",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            616,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-i89uy1d8nfpcmevu56dxjbq2vya67army59p",
+            "local_file_path": "temp/MATH_precalculus/output/batches_i89uy1d8nfpcmevu56dxjbq2vya67army59p.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/t81i22rtwrqhuq00pxx3uwu8zijrfo77t17c": {
+        "task_id": "MATH_geometry",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            451,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-t81i22rtwrqhuq00pxx3uwu8zijrfo77t17c",
+            "local_file_path": "temp/MATH_geometry/output/batches_t81i22rtwrqhuq00pxx3uwu8zijrfo77t17c.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/4ynzk6c4am3t3f27vrc2gexhrqclcxvu3qts": {
+        "task_id": "MATH_counting_probability",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            418,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-4ynzk6c4am3t3f27vrc2gexhrqclcxvu3qts",
+            "local_file_path": "temp/MATH_counting_probability/output/batches_4ynzk6c4am3t3f27vrc2gexhrqclcxvu3qts.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/ns7zu2sbjo6cyw5s03wxtvnduwc42jjo4yvp": {
+        "task_id": "flores_swh",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            1,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-ns7zu2sbjo6cyw5s03wxtvnduwc42jjo4yvp",
+            "local_file_path": "temp/flores_swh/output/batches_ns7zu2sbjo6cyw5s03wxtvnduwc42jjo4yvp.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/lu9w5x8p9vic5bs7axdlre9xttmy1985v5hs": {
+        "task_id": "flores_arb",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            2200,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-lu9w5x8p9vic5bs7axdlre9xttmy1985v5hs",
+            "local_file_path": "temp/flores_arb/output/batches_lu9w5x8p9vic5bs7axdlre9xttmy1985v5hs.jsonl"
+        },
+        "error_file": null
+    },
+    "batches/u7qku47o88jki0i7eifrkzrre9rar2qam8nz": {
+        "task_id": "alpaca_all",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            6000,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-u7qku47o88jki0i7eifrkzrre9rar2qam8nz",
+            "local_file_path": "temp/alpaca_all/output/batches_u7qku47o88jki0i7eifrkzrre9rar2qam8nz.jsonl"
+        },
+        "error_file": null
     }
 }

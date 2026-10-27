@@ -259,7 +259,9 @@ class BatchRequestHandler:
                     judgment_column = cfg.judgment_column
                     if (
                         cfg.name == reference_cfg.name or
-                        judgment_column in row_dict and row_dict[judgment_column] is not None
+                        judgment_column in row_dict and row_dict[judgment_column] is not None or
+                        cfg.answer_column not in row_dict or
+                        cfg.answer_column in row_dict and row_dict[cfg.answer_column] is None
                     ):
                         continue
 
