@@ -112,6 +112,26 @@ def gain_vs_reference(
     return statistic
 
 
+def bootstrap_pvalues(replicates: pd.DataFrame, null_value: float = 0.0) -> pd.Series:
+    """Two-sided bootstrap p-values for H0: statistic == `null_value`.
+
+    p = 2 * min(P(rep <= null), P(rep >= null)), with the usual +1 correction so that p > 0.
+
+    Args:
+        replicates (pd.DataFrame): Replicate statistics as returned by
+            `cluster_bootstrap(..., return_replicates=True)`.
+        null_value (float): Value of the statistic under the null hypothesis.
+
+    Returns:
+        pd.Series: One p-value per column of `replicates`.
+    """
+    n = replicates.notna().sum()
+    below = (replicates <= null_value).sum()
+    above = (replicates >= null_value).sum()
+    p = 2 * (pd.concat([below, above], axis=1).min(axis=1) + 1) / (n + 1)
+    return p.clip(upper=1.0)
+
+
 def _aggregate_clusters(
     df: pd.DataFrame,
     value_col: str,

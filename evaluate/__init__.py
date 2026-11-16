@@ -11,7 +11,7 @@ from .extract_answers import extract_judgment_math
 from .extract_answers import extract_answer_flores
 from .extract_answers import extract_answer_alpaca
 from .plotting_wrapper import PlottingWrapper
-from .bootstrap import cluster_bootstrap, mean_by, gain_vs_reference, group_means
+from .bootstrap import cluster_bootstrap, mean_by, gain_vs_reference, group_means, bootstrap_pvalues
 from .sig_testing import test_binary_baseline, test_ordinal_baseline
 from .sig_testing import test_binary_length, test_ordinal_length
 from .sig_testing import test_binary_length_by_model, test_ordinal_length_by_model
@@ -38,6 +38,7 @@ __all__ = [
     "mean_by",
     "gain_vs_reference",
     "group_means",
+    "bootstrap_pvalues",
     "test_binary_baseline",
     "test_ordinal_baseline",
     "test_binary_length",

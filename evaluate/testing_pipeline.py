@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 from scipy.stats import chi2
+from statsmodels.stats.multitest import multipletests
 
 from evaluate.sig_testing import (
     test_binary_baseline,
@@ -36,6 +37,68 @@ _CATEGORY_COLUMN_BY_DATASET = {
     "MATH": "subject",
     "flores": "iso_639_3",
 }
+
+# Multiple testing correction: Benjamini-Hochberg (controls the false discovery rate).
+MULTITEST_METHOD = "fdr_bh"
+
+# Model terms that are the hypotheses of a suite. All other terms (intercept, model dummies, ordinal
+# thresholds) are nuisance parameters and are not corrected. `None` means: the persona terms.
+_HYPOTHESIS_TERMS = {
+    "baseline": None,
+    "length": {"length"},
+    "teacher": {"level"},
+    "static_vs_dynamic": {"is_dynamic"},
+}
+
+
+def _persona_terms() -> set[str]:
+    from inference.persona_registry import PersonaRegistry
+    return {name.replace("_persona", "") for name in PersonaRegistry().get_names()}
+
+
+def adjust_pvalues(df: pd.DataFrame, suite: str, method: str = MULTITEST_METHOD) -> pd.DataFrame:
+    """Adds multiple-testing adjusted p-values to a suite's results.
+
+    Families: one family per suite (research question) and test level. For suites with dataset- and
+    category-level tests, the two levels are separate families. Per-model suites (`*_model`) and
+    likelihood-ratio suites (`*_lr`) form one family each.
+
+    Adds the columns `family` and `pvalue_adj`; both are empty for rows that are not a hypothesis.
+
+    Args:
+        df (pd.DataFrame): Results of one suite.
+        suite (str): Suite name, e.g. "baseline", "length_model" or "teacher_model_lr".
+        method (str): Method passed to `statsmodels.stats.multitest.multipletests`.
+
+    Returns:
+        pd.DataFrame: The results with the added columns.
+    """
+    df = df.copy()
+    pvalues = pd.to_numeric(df["pvalue"], errors="coerce")
+
+    if suite.endswith("_lr"):
+        is_hypothesis = pvalues.notna()
+    else:
+        base_suite = suite.removesuffix("_model")
+        terms = _HYPOTHESIS_TERMS[base_suite]
+        if terms is None:
+            terms = _persona_terms()
+        is_hypothesis = df["term"].isin(terms) & pvalues.notna()
+
+    if suite.endswith(("_model", "_lr")) or "category" not in df.columns:
+        level = pd.Series("all", index=df.index)
+    else:
+        level = df["category"].isna().map({True: "dataset", False: "category"})
+    family = suite + ":" + level
+
+    df["family"] = family.where(is_hypothesis)
+    df["pvalue_adj"] = pd.Series(pd.NA, index=df.index, dtype="Float64")
+    for family_name, idx in df[is_hypothesis].groupby("family").groups.items():
+        _, adjusted, _, _ = multipletests(pvalues.loc[idx].to_numpy(dtype=float), method=method)
+        df.loc[idx, "pvalue_adj"] = adjusted
+        log.info("%s: %d tests, %d significant before / %d after correction", family_name, len(idx),
+                 (pvalues.loc[idx] < 0.05).sum(), (adjusted < 0.05).sum())
+    return df
 
 
 def _baseline_test_for_dataset(dataset: str) -> Callable:
@@ -521,16 +584,19 @@ def run_all_tests(
     data_dir: str | Path = "data/evaluation",
     output_dir: str | Path = "data/evaluation/tests",
     suite: str = "all",
+    adjust_only: bool = False,
 ) -> None:
     """Run test suites.
 
     By default, all four test suites are executed. Optionally, a single test can be chosen
-    to be run.
+    to be run. Every result file gets multiple-testing adjusted p-values (see `adjust_pvalues`).
 
     Args:
         data_dir (str | Path): Directory containing the evaluation CSVs.
         output_dir (str | Path): Directory where result CSVs are written.
         suite (str): Which suite to run.
+        adjust_only (bool): Do not rerun the tests; only recompute the adjusted p-values of the
+            existing result files.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -552,9 +618,15 @@ def run_all_tests(
     selected_suites = suites.items() if suite == "all" else [(suite, suites[suite])]
 
     for name, fn in selected_suites:
-        log.info("\n=== %s ===", name)
-        df = fn(data_dir)
         path = output_dir / f"results_{name}.csv"
+        if adjust_only:
+            log.info("\n=== %s (adjusting existing results) ===", name)
+            df = pd.read_csv(path)
+            df = df.drop(columns=["family", "pvalue_adj"], errors="ignore")
+        else:
+            log.info("\n=== %s ===", name)
+            df = fn(data_dir)
+        df = adjust_pvalues(df, name)
         df.to_csv(path, index=False)
         log.info("Saved %s rows to %s", len(df), path)
 
@@ -584,10 +656,16 @@ if __name__ == "__main__":
         default="all",
         help="Which test suite to run. Defaults to %(default)s.",
     )
+    parser.add_argument(
+        "--adjust-only",
+        action="store_true",
+        help="Only recompute the multiple-testing adjusted p-values of existing result files.",
+    )
     args = parser.parse_args()
 
     run_all_tests(
         data_dir=args.data_dir,
         output_dir=args.output_dir,
-        suite=args.suite
+        suite=args.suite,
+        adjust_only=args.adjust_only,
     )
