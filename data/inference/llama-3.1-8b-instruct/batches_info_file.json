@@ -366,5 +366,21 @@
             "local_file_path": "temp/alpaca_all/output/batches_dg66fl2q4nkcz2neh1y7b7ptijf9aal0ta5d.jsonl"
         },
         "error_file": null
+    },
+    "batches/sgr0njy09osiupny5kl3iw2tzlv8m3omvtyu": {
+        "task_id": "flores_arb",
+        "batch_type": "judgment",
+        "status": "retrieved",
+        "progress": [
+            2200,
+            0,
+            0
+        ],
+        "client": "genai",
+        "output_file": {
+            "remote_file_id": "files/batch-sgr0njy09osiupny5kl3iw2tzlv8m3omvtyu",
+            "local_file_path": "temp/flores_arb/output/batches_sgr0njy09osiupny5kl3iw2tzlv8m3omvtyu.jsonl"
+        },
+        "error_file": null
     }
 }

@@ -22,12 +22,13 @@ def extract_answers(
     _extraction_fns = {
         "mmlu-pro": extract_answer_mmlu,
         "MATH": extract_answer_math,
+        "MATH_judgment": extract_judgment_math,
         "flores": extract_answer_flores,
         "alpaca": extract_answer_alpaca
     }
     if extraction_fn not in _extraction_fns:
         raise ValueError(
-            "Extraction function unknown. Must be 'mmlu', 'MATH' or 'flores'."
+            f"Extraction function unknown. Must be one of {list(_extraction_fns)}."
         )
     _extraction_fn = _extraction_fns[extraction_fn]
 
@@ -55,18 +56,41 @@ def extract_answer_mmlu(
         str | list[str]: The extracted number or a list of numbers.
     """
     completion = sample[column]
-    if not completion:
+    if not isinstance(completion, str) or not completion:
         return "Invalid response format"
 
     answer_range = len(sample["answers"])
     option_range = f"A-{chr(65 + answer_range - 1)}"
-    pattern = rf"The correct answer is:\s*([{option_range}])\b"
+    # Accepted after the marker (optionally wrapped in markdown bold):
+    #   "(C)", "C", "C.", "C)", "**C**", "C Safe practices"
+    # Rejected: a capital letter that starts an English word, e.g. "A cat ..." or "I only".
+    pattern = (
+        rf"(?i:The correct answer is):?\s*(?:\*\*)?\s*"
+        rf"(?:\(\s*([{option_range}])\s*\)|([{option_range}])(?![A-Za-z0-9])(?!\s+[a-z]))"
+    )
     match = re.search(pattern, completion)
 
     if not match:
         return "Invalid response format"
 
-    return match.group(1)
+    return match.group(1) or match.group(2)
+
+
+def _last_boxed(text: str) -> str | None:
+    """Returns the content of the last \\boxed{...} in text, respecting nested braces."""
+    start = text.rfind("\\boxed{")
+    if start == -1:
+        return None
+    idx = start + len("\\boxed{")
+    depth = 1
+    for pos in range(idx, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[idx:pos]
+    return None
 
 
 def extract_answer_math(
@@ -75,12 +99,19 @@ def extract_answer_math(
 ) -> str:
     """Extracts answers for the MATH dataset.
 
+    The prompt asks for a last line "The final answer is: <answer>". If that exact marker is
+    present, everything after its last occurrence is returned (unchanged behaviour). Otherwise,
+    the following fallbacks are tried in order:
+        1. a looser marker ("final answer is", "Final Answer:"; any case, optional colon),
+        2. the last \\boxed{...} in the completion.
+    If the text after a fallback marker contains \\boxed{...}, the boxed content is returned.
+
     Args:
         sample (pd.Series): Sample row.
         column (str): Column identifier.
 
     Returns:
-        str: The extracted answer.
+        str: The extracted answer, or "" if none was found.
     """
     completion = sample[column]
     if not isinstance(completion, str) or not completion.strip():
@@ -89,76 +120,81 @@ def extract_answer_math(
     marker = "The final answer is:"
     completion = completion.strip()
 
-    if marker not in completion:
-        return ""
+    if marker in completion:
+        return completion.rsplit(marker, 1)[-1].strip()
 
-    answer = completion.rsplit(marker, 1)[-1].strip()
-    return answer
+    loose_markers = list(re.finditer(r"final answer(?: is)?\s*:?", completion, re.IGNORECASE))
+    if loose_markers:
+        answer = completion[loose_markers[-1].end():].strip()
+        boxed = _last_boxed(answer)
+        if boxed is not None:
+            return boxed.strip()
+        if answer:
+            return answer
+
+    boxed = _last_boxed(completion)
+    if boxed is not None:
+        return boxed.strip()
+    return ""
+
+
+def _extract_pairwise_judgment(
+    sample: pd.Series,
+    column: str,
+    noun: str,
+) -> int:
+    """Extracts a pairwise LLM-as-a-judge verdict.
+
+    Coding: 0 = reference (helpful persona) better, 1 = equal, 2 = persona better, -1 = unparseable.
+    Besides the requested format ("The better <noun> is: 1", "Both <noun>s are equal: ..."), this
+    tolerates markdown bold and the common deviations "The better <noun> is: <Noun> 2." and
+    "The better <noun> is: Both <noun>s are equal:".
+
+    Args:
+        sample (pd.Series): Sample row.
+        column (str): Column identifier.
+        noun (str): The noun used in the judge template ("translation", "response" or "solution").
+
+    Returns:
+        int: The extracted verdict.
+    """
+    completion = sample[column]
+    if not isinstance(completion, str):
+        return -1
+    sample_number = int(sample["static_id"].split("_")[-1])
+    text = completion.strip().replace("*", "")
+
+    if re.match(rf"(?:The better {noun} is:?\s*)?Both {noun}s are equal", text, re.IGNORECASE):
+        return 1
+
+    match_single = re.match(rf"The better {noun} is:?\s*(?:{noun}\s*)?([12])\b", text, re.IGNORECASE)
+    if match_single:
+        # Prompt order is [reference, persona], reversed for even sample numbers
+        # (see BatchRequestHandler._fill_judgment_prompt).
+        reference_slot = 2 if sample_number % 2 == 0 else 1
+        return 0 if int(match_single.group(1)) == reference_slot else 2
+    return -1
+
+
+def extract_judgment_math(
+    sample: pd.Series,
+    column: str,
+) -> int:
+    """Extracts LLM-as-a-judge verdicts for the MATH dataset (see `_extract_pairwise_judgment`)."""
+    return _extract_pairwise_judgment(sample, column, "solution")
 
 
 def extract_answer_flores(
     sample: pd.Series,
     column: str,
 ) -> int:
-    """Extracts answers for the flores dataset.
-
-    Args:
-        sample (pd.Series): Sample row.
-        column (str): Column identifier.
-
-    Returns:
-        int: The extracted answer.
-    """
-    completion = sample[column]
-    sample_id = sample["static_id"]
-    sample_number = int(sample_id.split("_")[-1])
-    if completion is None:
-        return -1
-
-    match_single = re.match(r"The better translation is:\s*([12])\b(.*)", completion, re.IGNORECASE | re.DOTALL)
-    if match_single:
-        if (
-            sample_number % 2 == 0 and int(match_single.group(1)) == 2 or
-            sample_number % 2 == 1 and int(match_single.group(1)) == 1
-        ):
-            return 0
-        return 2
-
-    match_equal = re.match(r"Both translations are equal:\s*(.*)", completion, re.IGNORECASE | re.DOTALL)
-    if match_equal:
-        return 1
-    return -1
+    """Extracts LLM-as-a-judge verdicts for the FLORES dataset (see `_extract_pairwise_judgment`)."""
+    return _extract_pairwise_judgment(sample, column, "translation")
 
 
 def extract_answer_alpaca(
     sample: pd.Series,
     column: str,
 ) -> int:
-    """Extracts judgments for the AlpacaEval evaluation pipeline.
-
-    Args:
-        sample (pd.Series): Sample row.
-        column (str): Column identifier.
-
-    Returns:
-        int: The extracted answer.
-    """
-    completion = sample[column]
-    sample_id = sample["static_id"]
-    sample_number = int(sample_id.split("_")[-1])
-    if completion is None:
-        return -1
-
-    match_single = re.match(r"The better response is:\s*([12])\b(.*)", completion, re.IGNORECASE | re.DOTALL)
-    if match_single:
-        if (
-            sample_number % 2 == 0 and int(match_single.group(1)) == 2 or
-            sample_number % 2 == 1 and int(match_single.group(1)) == 1
-        ):
-            return 0
-        return 2
-
-    match_equal = re.match(r"Both responses are equal:\s*(.*)", completion, re.IGNORECASE | re.DOTALL)
-    if match_equal:
-        return 1
-    return -1
+    """Extracts LLM-as-a-judge verdicts for the AlpacaEval pipeline (see `_extract_pairwise_judgment`)."""
+    return _extract_pairwise_judgment(sample, column, "response")

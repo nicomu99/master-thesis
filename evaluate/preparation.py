@@ -19,6 +19,47 @@ from .extract_answers import extract_answers
 log = logging.getLogger(__name__)
 log.setLevel(logging.INFO)
 
+# Personas that are only evaluated on some datasets. Answers for other datasets may exist for
+# some models, but they are not part of the experiment design.
+PERSONA_DATASETS = {
+    "task_description_persona": {"alpaca"},
+}
+
+
+def select_scoring_columns(
+    columns: list[str],
+    dataset_name: str,
+    available_columns: list[str],
+    model_name: str,
+) -> list[str]:
+    """Filters answer/judgment columns down to those that should be scored for a dataset.
+
+    Drops columns of personas restricted to other datasets (see `PERSONA_DATASETS`) and columns
+    missing from the model's dataframe.
+
+    Args:
+        columns (list[str]): Candidate answer or judgment columns.
+        dataset_name (str): Dataset name as in config_dataset.json.
+        available_columns (list[str]): Columns of the model's dataframe.
+        model_name (str): Model folder name, used for logging.
+
+    Returns:
+        list[str]: Columns to score.
+    """
+    restricted = {
+        persona.replace("_persona", "")
+        for persona, datasets in PERSONA_DATASETS.items()
+        if dataset_name not in datasets
+    }
+    selected = [
+        col for col in columns
+        if col.replace("_answer", "").replace("_judgment", "") not in restricted
+    ]
+    missing = [col for col in selected if col not in available_columns]
+    if missing:
+        log.warning("%s/%s: skipping missing columns %s", model_name, dataset_name, missing)
+    return [col for col in selected if col in available_columns]
+
 
 def prepare_input_ifbench(dataset_name: str = "IFBench") -> None:
     """Generate JSONL files for the official IFBench evaluation pipeline.
@@ -82,11 +123,12 @@ def prepare_input_ifbench(dataset_name: str = "IFBench") -> None:
                     f.write(json.dumps(entry, ensure_ascii=False) + "\n")
             input_written = True
             log.info("Wrote %s", input_path)
+        answer_columns = select_scoring_columns(
+            [cfg.answer_column for cfg in persona_configs], dataset_name, df.columns, model_folder_name)
         for persona_cfg in persona_configs:
             persona_name = persona_cfg.name
             answer_column = persona_cfg.answer_column
-            if answer_column not in df.columns:
-                log.warning("Skipping missing persona column: %s", persona_name)
+            if answer_column not in answer_columns:
                 continue
 
             output_path = output_folder / f"{model_folder_name}_{persona_name}.jsonl"
@@ -276,7 +318,7 @@ def normalize_answer_math(
             changed = True
 
         # remove \(...\)
-        if len(completion) >= 4 and completion.startswith("\(") and completion.endswith("\)"):
+        if len(completion) >= 4 and completion.startswith(r"\(") and completion.endswith(r"\)"):
             completion = completion[2:-2]
             changed = True
     completion = completion.split("=")[-1]
@@ -335,6 +377,19 @@ def prepare_df(
             extracted_columns = [col.replace("_answer", "") for col in scoring_columns]
             id_vars.append("subject")
             answer_col = "answers"
+
+        scoring_columns = select_scoring_columns(
+            scoring_columns, dataset_name, df.columns, model_folder_name)
+        extracted_columns = [col.replace("_answer", "").replace("_judgment", "") for col in scoring_columns]
+
+        # Only keep the evaluation subset: rows for which every scored persona has an answer/judgment.
+        # Some parquet files contain leftover answers outside the subset for a few personas (e.g. MMLU-Pro).
+        in_subset = df[scoring_columns].notna().all(axis=1)
+        if not in_subset.all():
+            log.info(
+                "%s/%s: keeping %d of %d rows (rows where all scored personas have a value)",
+                model_folder_name, dataset_name, in_subset.sum(), len(df))
+        df = df[in_subset].copy()
 
         df = extract_answers(df, scoring_columns, dataset_name)
         df["model"] = model_folder_name
