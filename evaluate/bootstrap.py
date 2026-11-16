@@ -30,7 +30,7 @@ Weighting = Literal["pooled", "equal"]
 def _group_columns(frame: pd.DataFrame, keys: Sequence[str], how: Literal["sum", "mean"]) -> pd.DataFrame:
     """Aggregates the cell columns of `frame` by the column-index levels `keys`."""
     keys = list(keys)
-    grouped = frame.T.groupby(level=keys[0] if len(keys) == 1 else keys, sort=False)
+    grouped = frame.T.groupby(level=keys[0] if len(keys) == 1 else keys, sort=False, observed=True)
     return (grouped.sum(min_count=1) if how == "sum" else grouped.mean()).T
 
 
