@@ -35,8 +35,12 @@ log.setLevel(logging.DEBUG)
 _CATEGORY_COLUMN_BY_DATASET = {
     "mmlu-pro": "category",
     "MATH": "subject",
+    "MATH_judgment": "subject",
     "flores": "iso_639_3",
 }
+
+# Datasets scored by the pairwise LLM judge (0 = reference better, 1 = equal, 2 = persona better).
+_ORDINAL_DATASETS = {"flores", "alpaca", "MATH_judgment"}
 
 # Multiple testing correction: Benjamini-Hochberg (controls the false discovery rate).
 MULTITEST_METHOD = "fdr_bh"
@@ -102,43 +106,43 @@ def adjust_pvalues(df: pd.DataFrame, suite: str, method: str = MULTITEST_METHOD)
 
 
 def _baseline_test_for_dataset(dataset: str) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return test_ordinal_baseline
     return test_binary_baseline
 
 
 def _length_test_for_dataset(dataset: str, mode: Literal["static", "dynamic"]) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return lambda df: test_ordinal_length(df, mode)
     return lambda df: test_binary_length(df, mode)
 
 
 def _length_model_test_for_dataset(dataset: str, mode: Literal["static", "dynamic"]) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return lambda df: test_ordinal_length_by_model(df, mode)
     return lambda df: test_binary_length_by_model(df, mode)
 
 
 def _teacher_test_for_dataset(dataset: str) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return test_ordinal_teacher
     return test_binary_teacher
 
 
 def _teacher_model_test_for_dataset(dataset: str) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return test_ordinal_teacher_by_model
     return test_binary_teacher_by_model
 
 
 def _static_vs_dynamic_test_for_dataset(dataset: str) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return test_ordinal_static_vs_dynamic
     return test_binary_static_vs_dynamic
 
 
 def _static_vs_dynamic_model_test_for_dataset(dataset: str) -> Callable:
-    if dataset == "flores" or dataset == "alpaca":
+    if dataset in _ORDINAL_DATASETS:
         return test_ordinal_static_vs_dynamic_by_model
     return test_binary_static_vs_dynamic_by_model
 

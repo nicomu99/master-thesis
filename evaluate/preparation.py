@@ -25,6 +25,12 @@ PERSONA_DATASETS = {
     "task_description_persona": {"alpaca"},
 }
 
+# Evaluation variants that score a dataset differently. "MATH_judgment" scores the MATH answers with the
+# pairwise LLM judge (persona vs. helpful) instead of exact match, on the same rows as "MATH".
+DATASET_VARIANTS = {
+    "MATH_judgment": "MATH",
+}
+
 
 def select_scoring_columns(
     columns: list[str],
@@ -263,10 +269,45 @@ def run_ifbench(
     log.info("IFBench evaluation finished")
 
 
+# LaTeX commands that only change the appearance of their argument; `\cmd{X}` is replaced by `X`.
+_MATH_UNWRAP_COMMANDS = (
+    "boxed", "text", "textbf", "textit", "textrm", "mathbf", "mathrm", "mathit", "emph", "mbox", "fbox",
+    "bm", "boldsymbol",
+)
+_MATH_UNWRAP_PATTERN = re.compile(r"\\(?:" + "|".join(_MATH_UNWRAP_COMMANDS) + r")\s*\{")
+# Unit written as text after a number, e.g. "550 \text{ gallons}", "36\ \text{seconds}", "21 \text{ cm}^2".
+_MATH_TEXT_UNIT_PATTERN = re.compile(
+    r"(?<=[\d}])\s*(?:\\[ ,;:!]|~)*\s*\\(?:text|mbox|mathrm|textrm)\s*\{\s*[A-Za-z]+(?:\s+[A-Za-z]+)*\s*\}"
+    r"(?:\^\{?[23]\}?)?\s*\.?\s*$"
+)
+# Unit written as plain words after a number, e.g. "21 cm²", "12 grade" (at least two letters, so "5 i" stays).
+_MATH_WORD_UNIT_PATTERN = re.compile(r"(?<=\d)\s+[A-Za-z]{2,}(?:\s+[A-Za-z]+)*[²³]?\s*\.?\s*$")
+
+
+def _unwrap_math_commands(completion: str) -> str:
+    """Replaces every `\\cmd{X}` with `X` for the commands in `_MATH_UNWRAP_COMMANDS` (nesting-aware)."""
+    while match := _MATH_UNWRAP_PATTERN.search(completion):
+        start = match.end()
+        depth, i = 1, start
+        while i < len(completion) and depth:
+            depth += {"{": 1, "}": -1}.get(completion[i], 0)
+            i += 1
+        if depth:  # unbalanced braces: only drop the command itself
+            completion = completion[:match.start()] + completion[start:]
+        else:
+            completion = completion[:match.start()] + completion[start:i - 1] + completion[i:]
+    return completion
+
+
 def normalize_answer_math(
     completion: str
 ) -> str:
     """Normalize completions for the MATH dataset.
+
+    Removes formatting that does not change the answer: math delimiters, markdown emphasis, spacing
+    commands, `\\displaystyle`, font/box commands (`\\boxed`, `\\text`, `\\textbf`, `\\mathbf`, ...),
+    trailing units, percent/degree/dollar signs, ordinal suffixes and variable assignments ("x = 3").
+    The same normalization is applied to gold answers and predictions.
 
     Args:
         completion (str): LLM completion.
@@ -277,15 +318,27 @@ def normalize_answer_math(
     if pd.isna(completion):
         return ""
 
-    # remove all whitespace
-    completion = re.sub(r"\s+", "", completion)
-
-    # remove \left and \right everywhere
+    # math delimiters and markdown emphasis
+    for token in ("$", r"\(", r"\)", r"\[", r"\]", "*"):
+        completion = completion.replace(token, "")
+    # spacing and display commands
+    completion = re.sub(r"(?<!\\)\\(?:displaystyle|textstyle|[ ,;:!])", " ", completion)
+    completion = completion.replace("~", " ")
     completion = completion.replace(r"\left", "")
     completion = completion.replace(r"\right", "")
-    completion = completion.replace(r"dfrac", "frac")
-    completion = completion.replace(r"x = ", "")
-    completion = completion.replace(r"x=", "")
+    completion = re.sub(r"\\[dt]frac", r"\\frac", completion)
+    # units, ordinal suffixes ("12th grade")
+    completion = re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", completion.strip())
+    completion = _MATH_TEXT_UNIT_PATTERN.sub("", completion)
+    completion = _unwrap_math_commands(completion)
+    completion = _MATH_WORD_UNIT_PATTERN.sub("", completion)
+    # percent, degree and currency signs
+    completion = re.sub(r"\^\s*\{?\s*\\circ\s*\}?|°|\\%|%|\\\$", "", completion)
+
+    # remove all whitespace
+    completion = re.sub(r"\s+", "", completion)
+    # single-character sub/superscripts: "40_{9}" -> "40_9"
+    completion = re.sub(r"([_^])\{(.)\}", r"\1\2", completion)
 
     # repeatedly remove outer wrappers
     changed = True
@@ -322,6 +375,11 @@ def normalize_answer_math(
             completion = completion[2:-2]
             changed = True
     completion = completion.split("=")[-1]
+    # leading zero of decimals: ".35" -> "0.35"
+    completion = re.sub(r"(?<![\d])\.(\d)", r"0.\1", completion)
+    # text answers are compared case-insensitively ("East" vs. "east")
+    if re.fullmatch(r"[A-Za-z]+", completion):
+        completion = completion.lower()
     return completion
 
 
@@ -353,7 +411,7 @@ def prepare_df(
             continue
 
         evaluator = Evaluator(dataset_path=model_folder_name)
-        _, df = evaluator.get_data(dataset_name)
+        _, df = evaluator.get_data(DATASET_VARIANTS.get(dataset_name, dataset_name))
 
         persona_registry = evaluator.get_persona_registry()
         id_vars = ["static_id", "model"]
@@ -366,6 +424,11 @@ def prepare_df(
         elif dataset_name == "alpaca":
             scoring_columns = persona_registry.get_judgment_columns()
             extracted_columns = [col.replace("_judgment", "") for col in scoring_columns]
+            answer_col = ""
+        elif dataset_name == "MATH_judgment":
+            scoring_columns = persona_registry.get_judgment_columns()
+            extracted_columns = [col.replace("_judgment", "") for col in scoring_columns]
+            id_vars.append("subject")
             answer_col = ""
         elif dataset_name == "mmlu-pro":
             scoring_columns = persona_registry.get_answer_columns()
@@ -385,6 +448,11 @@ def prepare_df(
         # Only keep the evaluation subset: rows for which every scored persona has an answer/judgment.
         # Some parquet files contain leftover answers outside the subset for a few personas (e.g. MMLU-Pro).
         in_subset = df[scoring_columns].notna().all(axis=1)
+        if dataset_name == "MATH_judgment":
+            # Same rows as the exact-match evaluation: the compared answers must exist as well.
+            reference_answer = persona_registry.get_reference_config().answer_column
+            answer_columns = [col.replace("_judgment", "_answer") for col in scoring_columns] + [reference_answer]
+            in_subset &= df[answer_columns].notna().all(axis=1)
         if not in_subset.all():
             log.info(
                 "%s/%s: keeping %d of %d rows (rows where all scored personas have a value)",
@@ -393,7 +461,7 @@ def prepare_df(
 
         df = extract_answers(df, scoring_columns, dataset_name)
         df["model"] = model_folder_name
-        if dataset_name not in ["flores", "alpaca", "MATH"]:
+        if dataset_name not in ["flores", "alpaca", "MATH", "MATH_judgment"]:
             for col in extracted_columns:
                 df[col] = (df[answer_col] == df[col]).astype(int)
         elif dataset_name == "MATH":
@@ -431,7 +499,8 @@ def main() -> None:
         help=(
             "Name of the dataset to load via the evaluator. Should be the same as the corresponding"
             "dataset names in the config_dataset.json file. By default, this is \"mmlu-pro\", "
-            "\"flores\", \"alpaca\" and \"MATH\". Defaults to %(default)s."
+            "\"flores\", \"alpaca\" and \"MATH\". \"MATH_judgment\" scores MATH with the pairwise LLM judge "
+            "instead of exact match. Defaults to %(default)s."
         ),
     )
     prep_parser.add_argument(

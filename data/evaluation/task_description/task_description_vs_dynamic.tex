@@ -1,0 +1,36 @@
+\begin{table}[t]
+\centering
+\small
+\sisetup{table-number-alignment=center, table-format=1.2}
+\begin{tabular}{
+  l
+  S S S S
+  S[table-format=-1.2(2), separate-uncertainty, table-space-text-post=\textsuperscript{\dag}]
+  S[table-format=2.0]
+}
+\toprule
+ & \multicolumn{4}{c}{Mean judge score} & {Task desc.\ $-$ dynamic} & \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-6}
+Model & {None} & {Static} & {Dynamic} & {Task desc.} & {$\Delta$ $\pm$ 95\% CI} & {Agree (\%)} \\
+\midrule
+Gemma 3 1B & 1.01 & 0.42 & 1.19 & 1.30 & 0.11 \pm 0.09{\textsuperscript{\dag}} & 72 \\
+Gemma 3 4B & 1.12 & 0.25 & 1.38 & 1.54 & 0.16 \pm 0.08{\textsuperscript{\dag}} & 76 \\
+Gemma 3 12B & 1.10 & 0.21 & 1.47 & 1.47 & 0.00 \pm 0.08 & 81 \\
+Gemma 3 27B & 1.12 & 0.13 & 1.54 & 1.47 & -0.07 \pm 0.07{\textsuperscript{\dag}} & 83 \\
+Llama 3.2 1B & 1.01 & 0.84 & 1.25 & 1.22 & -0.03 \pm 0.10 & 66 \\
+Llama 3.2 3B & 1.08 & 0.77 & 1.50 & 1.28 & -0.22 \pm 0.09{\textsuperscript{\dag}} & 71 \\
+Llama 3.1 8B & 1.08 & 0.75 & 1.45 & 1.38 & -0.07 \pm 0.08 & 77 \\
+Llama 3.1 70B & 1.04 & 0.81 & 1.52 & 1.44 & -0.07 \pm 0.08 & 78 \\
+Qwen3 0.6B & 1.10 & 0.79 & 1.44 & 1.39 & -0.06 \pm 0.09 & 75 \\
+Qwen3 4B & 1.16 & 0.40 & 1.64 & 1.71 & 0.06 \pm 0.07 & 84 \\
+Qwen3 8B & 1.19 & 0.45 & 1.67 & 1.72 & 0.05 \pm 0.07 & 85 \\
+Qwen3 32B & 0.91 & 0.34 & 1.53 & 1.65 & 0.12 \pm 0.07{\textsuperscript{\dag}} & 84 \\
+GPT-4.1 nano & 1.09 & 0.26 & 1.66 & 1.65 & -0.02 \pm 0.07 & 85 \\
+GPT-5 nano & 0.88 & 0.71 & 1.49 & 1.48 & -0.01 \pm 0.08 & 78 \\
+\midrule
+All models & 1.06 & 0.51 & 1.48 & 1.48 & 0.00 \pm 0.02 & 78 \\
+\bottomrule
+\end{tabular}
+\caption{Dynamic personas compared with task descriptions that carry the same content, on AlpacaEval. For the \emph{task description} condition, each dynamic persona was rewritten from a description of a person (``You are a chemist who \ldots'') into a description of the task (``This task concerns \ldots{} It requires \ldots''). Only the framing changes; the content stays the same. Scores are the mean judge verdicts against the helpful-assistant response (0~=~loss, 1~=~tie, 2~=~win). $\Delta$ is the mean per-question difference between the two conditions, $\pm$ the half-width of its 95\% confidence interval (1.96 bootstrap standard errors). \textsuperscript{\dag}\,The interval excludes zero. \emph{Agree} is the share of questions on which both conditions get the same verdict. Across all models, the two conditions are statistically equivalent within $\pm 0.1$ points (TOST, $\alpha = 0.05$).}
+\label{tab:task-description-control}
+\end{table}

@@ -121,7 +121,11 @@ def extract_answer_math(
     completion = completion.strip()
 
     if marker in completion:
-        return completion.rsplit(marker, 1)[-1].strip()
+        answer = completion.rsplit(marker, 1)[-1].strip()
+        # Marker inside a LaTeX command, e.g. "\[ \text{The final answer is:} 14 \]": drop the closing brace.
+        if answer.startswith("}") and answer.count("}") > answer.count("{"):
+            answer = answer[1:].strip()
+        return answer
 
     loose_markers = list(re.finditer(r"final answer(?: is)?\s*:?", completion, re.IGNORECASE))
     if loose_markers:

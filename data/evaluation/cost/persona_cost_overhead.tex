@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l rrr rrr}
+\toprule
+ & \multicolumn{3}{c}{Closed format (MMLU-Pro, MATH)} & \multicolumn{3}{c}{Open format (FLORES, IFBench, AlpacaEval)} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+Model & Tok.\ ratio & Gen.\ share & $\Delta$\$/1k & Tok.\ ratio & Gen.\ share & $\Delta$\$/1k \\
+\midrule
+gpt-5-nano & 2.01$\times$ & 93\% & 1.059 & 2.13$\times$ & 85\% & 1.327 \\
+gpt-4-1-nano & 1.67$\times$ & 90\% & 0.110 & 3.14$\times$ & 74\% & 0.158 \\
+\bottomrule
+\end{tabular}
+\caption{Inference overhead of dynamic vs.\ static personas, averaged over the short, medium and long variants and (unweighted) over datasets. \emph{Tok.\ ratio}: total tokens (input + output, both calls) per question, dynamic / static. \emph{Gen.\ share}: fraction of the extra tokens caused by the persona-generation call (the rest is from longer system prompts and changed answer lengths). $\Delta$\$/1k: extra USD per 1{,}000 questions, assuming each model generates its own personas. Tokens counted with each model's tokenizer; GPT models use exact API usage incl.\ reasoning tokens. \textbf{Prices are placeholders (TO VERIFY).}}
+\label{tab:persona-cost-overhead}
+\end{table}

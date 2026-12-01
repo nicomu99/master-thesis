@@ -1,0 +1,7 @@
+{
+    "_comment": "USD per 1M tokens, used by evaluate.inference_cost. Every price is a PLACEHOLDER (status TO VERIFY). Check provider price pages, and note whether you report batch or standard pricing, before the numbers go into the paper. Open-weight models have no first-party price; the values approximate serverless-hosting rates.",
+    "models": {
+        "gpt-5-nano":             {"input": 0.05, "output": 0.40},
+        "gpt-4-1-nano":           {"input": 0.10, "output": 0.40}
+    }
+}
